@@ -9,11 +9,15 @@ for (let i = 1; i < 18; i++) LINES.push([i, i + 1]);
 LINES.push([2, 19], [19, 20], [20, 21], [21, 22], [3, 23], [23, 24], [24, 25], [6, 26]);
 for (let i = 26; i < 33; i++) LINES.push([i, i + 1]);
 
+// Single-line layout: every feeder runs left to right, ties are the vertical links.
+const ROW = { up: 34, main: 116, low: 200, bot: 284 };
+const X = n => 72 + (n - 1) * 62;
 const POS = {};
-for (let i = 1; i <= 18; i++) POS[i] = [i * 64 - 30, 100];
-[[19, 2], [20, 5], [21, 8], [22, 12]].forEach(([b, x]) => (POS[b] = [x * 64 - 30, 20]));
-POS[23] = [162, 180]; POS[24] = [162, 270]; POS[25] = [420, 270];
-for (let i = 26; i <= 33; i++) POS[i] = [354 + (i - 26) * (768 / 7), 190];
+for (let i = 1; i <= 18; i++) POS[i] = [X(i), ROW.main];
+[[19, 3.5], [20, 5.75], [21, 8], [22, 12]].forEach(([b, n]) => (POS[b] = [X(n), ROW.up]));
+[[23, 4.5], [24, 6.5], [25, 8.5]].forEach(([b, n]) => (POS[b] = [X(n), ROW.bot]));
+for (let i = 26; i <= 33; i++) POS[i] = [X(7 + ((i - 26) * 11) / 7), ROW.low];
+const HALF = 21;   // half the height of a busbar
 
 const id = (a, b) => Math.min(a, b) + "-" + Math.max(a, b);
 
@@ -43,55 +47,66 @@ function reach(isClosed) {
 function linePath(a, b) {
   const [x1, y1] = POS[a], [x2, y2] = POS[b];
   const k = id(a, b);
-  if (k === "9-15") return `M${x1} ${y1}V145H${x2}V${y2}`;
-  if (k === "25-29") return `M${x1} ${y1}H${x2}V${y2}`;
-  if (k === "6-26") return `M${x1} ${y1}V${y2}`;
-  return `M${x1} ${y1}L${x2} ${y2}`;
+  if (k === "9-15") return `M${x1} ${y1 + HALF}V${y1 + 44}H${x2}V${y2 + HALF}`;
+  if (k === "25-29") return `M${x1} ${y1}H${x2}V${y2 + HALF}`;
+  if (y1 === y2) return `M${x1} ${y1}H${x2}`;
+  const s = y2 > y1 ? 1 : -1;
+  if (x1 === x2) return `M${x1} ${y1 + s * HALF}V${y2 - s * HALF}`;
+  return `M${x1} ${y1 + s * HALF}V${y2}H${x2}`;      // start of a lateral
+}
+// Where the switch symbol sits on each line
+function mid(k) {
+  const [a, b] = k.split("-").map(Number), [x1, y1] = POS[a], [x2, y2] = POS[b];
+  if (k === "9-15") return [(x1 + x2) / 2, y1 + 44];
+  if (k === "25-29") return [(x1 + x2) / 2, y1];
+  if (y1 === y2) return [(x1 + x2) / 2 + (x2 - x1 < 70 ? 7 : 0), y1];
+  return [(x1 + x2) / 2, x1 === x2 ? (y1 + y2) / 2 : y2];
 }
 
 function buildNet(el) {
-  let s = '<svg viewBox="0 0 1152 295" role="img" aria-label="Single-line diagram of the IEEE 33-bus network">';
-  for (const [a, b] of [...TIES, ...LINES]) s += `<path class="ln" data-l="${id(a, b)}" d="${linePath(a, b)}"/>`;
-  s += '<g class="marks"></g>';
+  const all = [...LINES, ...TIES].map(([a, b]) => [id(a, b), linePath(Math.min(a, b), Math.max(a, b))]);
+  let s = '<svg viewBox="0 0 1170 312" role="img" aria-label="Single-line diagram of the IEEE 33-bus network">';
+  s += '<g class="zone">' + all.map(([k, d]) => `<path data-z="${k}" d="${d}"/>`).join("") + "</g>";
+  s += all.map(([k, d]) => `<path class="ln" data-l="${k}" d="${d}"/><path class="flow-dash" data-f="${k}" d="${d}"/>`).join("");
+  const y = ROW.main;
+  s += `<path class="src" d="M48 ${y}H72"/><circle class="src" cx="17" cy="${y}" r="13"/><circle class="src" cx="34" cy="${y}" r="13"/>`;
   for (let i = 1; i <= 33; i++) {
-    const [x, y] = POS[i];
-    s += i === 1
-      ? `<rect class="src" x="${x - 17}" y="${y - 17}" width="34" height="34"/><text class="inv" x="${x}" y="${y}">1</text>`
-      : `<circle class="bus" data-b="${i}" cx="${x}" cy="${y}" r="14.5"/><text data-t="${i}" x="${x}" y="${y}">${i}</text>`;
+    const [bx, by] = POS[i];
+    s += `<g class="bus" data-b="${i}"><rect class="bar" x="${bx - 3.5}" y="${by - HALF}" width="7" height="${2 * HALF}" rx="1.5"/>` +
+      `<rect class="badge" x="${bx + 6}" y="${by - 25}" width="26" height="19" rx="4"/><text x="${bx + 19}" y="${by - 15}">${i}</text></g>`;
   }
-  el.innerHTML = s + "</svg>";
+  el.innerHTML = s + '<g class="marks"></g></svg>';
 }
 
 function showCase(el, name) {
   const c = CASES[name];
   const tie = new Set(TIES.map(t => id(...t)));
-  const isOpen = k => k === c.fault || c.open.includes(k);
-  const before = reach(k => !tie.has(k) && k !== c.fault);
-  const now = reach(k => (tie.has(k) ? c.closed.includes(k) : !isOpen(k)));
+  const closed = k => (tie.has(k) ? c.closed.includes(k) : k !== c.fault && !c.open.includes(k));
+  const before = reach(k => !tie.has(k) && k !== c.fault);   // energized right after the fault
+  const now = reach(closed);
+  const order = [...now];                                     // search order gives the power direction
 
-  el.querySelectorAll(".ln").forEach(p => {
+  for (const p of el.querySelectorAll(".ln")) {
     const k = p.dataset.l, [a, b] = k.split("-").map(Number);
-    let cls = "ln";
-    if (tie.has(k)) cls += c.closed.includes(k) ? " tie-on" : " open";
-    else if (isOpen(k)) cls += " open";
-    else if (!now.has(a) || !now.has(b)) cls += " dead";
-    p.setAttribute("class", cls);
-  });
-  el.querySelectorAll(".bus").forEach(p => {
-    const b = +p.dataset.b;
-    const st = c.shed.includes(b) ? "shed" : !now.has(b) ? "dead" : !before.has(b) ? "back" : "";
-    p.setAttribute("class", "bus " + st);
-    el.querySelector(`[data-t="${b}"]`).setAttribute("class", st === "back" || (st === "shed" && el.closest(".title")) ? "inv" : "");
-  });
-  // A cross on the faulted line, a bar on each line opened on purpose.
+    const live = closed(k) && now.has(a) && now.has(b);
+    const back = live && !(before.has(a) && before.has(b));
+    p.setAttribute("class", "ln " + (!closed(k) ? "open" : !live ? "dead" : tie.has(k) ? "tie-on" : back ? "back" : ""));
+    el.querySelector(`[data-f="${k}"]`).setAttribute("class", "flow-dash" + (live ? " on" : "") + (order.indexOf(a) > order.indexOf(b) ? " rev" : ""));
+    const lost = !before.has(a) && !before.has(b) && closed(k);
+    el.querySelector(`[data-z="${k}"]`).setAttribute("class", lost ? (live ? "z-back" : "z-dead") : "");
+  }
+  for (const g of el.querySelectorAll(".bus")) {
+    const b = +g.dataset.b;
+    g.setAttribute("class", "bus " + (c.shed.includes(b) ? "shed" : !now.has(b) ? "dead" : !before.has(b) ? "back" : ""));
+  }
   let m = "";
-  for (const k of [c.fault, ...c.open]) {
-    if (!k) continue;
-    const [a, b] = k.split("-").map(Number);
-    const x = (POS[a][0] + POS[b][0]) / 2, y = (POS[a][1] + POS[b][1]) / 2;
-    m += k === c.fault
-      ? `<path class="x fault" d="M${x - 11} ${y - 11}l22 22M${x + 11} ${y - 11}l-22 22"/>`
-      : `<path class="x" d="M${x} ${y - 13}v26"/>`;
+  for (const k of [...tie, ...c.open]) {
+    const [x, y] = mid(k), on = closed(k);
+    m += `<rect class="sw ${on ? "on" : c.open.includes(k) ? "opened" : ""}" x="${x - 7}" y="${y - 7}" width="14" height="14" rx="1.5"/>`;
+  }
+  if (c.fault) {
+    const [x, y] = mid(c.fault);
+    m += `<circle class="bolt-bg" cx="${x}" cy="${y}" r="14"/><path class="bolt" d="M${x + 2} ${y - 9}l-7 10.5h5l-2 8 7.500-11h-5z"/>`;
   }
   el.querySelector(".marks").innerHTML = m;
 }
@@ -105,54 +120,75 @@ const STEPS = [
   { c: "naive29", v: "0.795", s: "3715 kW", bad: 1, t: "Closing tie 18–33 alone reconnects everyone, but the feeder is now too long. The voltage falls far below the 0.90 p.u. limit, so this plan is not allowed." },
   { c: "plan29",  v: "0.905", s: "3515 kW", t: "The MILP closes ties 18–33 and 12–22, opens line 11–12 and sheds bus 30. Three switching operations restore 420 of the 620 kW within limits." },
 ];
-const sim = document.getElementById("sim");
-let step = 0;
-function setStep(i) {
-  step = i;
-  const s = STEPS[i];
-  showCase(sim.querySelector(".net"), s.c);
-  sim.querySelector("#v").textContent = s.v;
-  sim.querySelector("#v").parentNode.classList.toggle("bad", !!s.bad);
-  sim.querySelector("#s").textContent = s.s;
-  sim.querySelector("#t").textContent = s.t;
-  sim.querySelectorAll(".steps button").forEach((b, j) => b.setAttribute("aria-pressed", j === i));
+const FAULTS = [
+  { c: "plan29", v: "0.905", s: "94.6%", t: "Ties 18–33 and 12–22 close and line 11–12 opens. Bus 30 is shed: its 600 kvar would pull the far end below 0.90 p.u." },
+  { c: "plan6",  v: "0.926", s: "100%",  t: "One switching operation is enough. Tie 12–22 feeds buses 7 to 18 from the short upper lateral, and no load is shed." },
+  { c: "plan2",  v: "0.901", s: "69.6%", t: "The fault is next to the substation, so 27 buses must be fed through the upper lateral. Three ties close, two lines open and 8 buses are shed." },
+];
+// A slide with buttons that switch one large diagram between cases
+function stepper(elId, list) {
+  const el = document.getElementById(elId), q = c => el.querySelector(c);
+  const o = { el, i: 0, n: list.length, set(i) {
+    o.i = i;
+    const s = list[i];
+    showCase(q(".net"), s.c);
+    q(".v").textContent = s.v; q(".s").textContent = s.s; q(".t").textContent = s.t;
+    q(".v").parentNode.classList.toggle("bad", !!s.bad);
+    el.querySelectorAll(".steps button").forEach((b, j) => b.setAttribute("aria-pressed", j === i));
+  } };
+  el.querySelectorAll(".steps button").forEach((b, i) => b.addEventListener("click", () => o.set(i)));
+  o.set(0);
+  return o;
 }
-sim.querySelectorAll(".steps button").forEach((b, i) => b.addEventListener("click", () => setStep(i)));
-setStep(0);
+const steppers = [stepper("sim", STEPS), stepper("faults", FAULTS)];
 
-/* ---------- voltage profile ---------- */
+/* ---------- voltage profile: one panel per feeder ---------- */
 (function chart() {
   const el = document.getElementById("chart");
-  const W = 1150, H = 420, L = 58, R = 128, T = 16, B = 46;
-  const x = b => L + 14 + ((b - 1) * (W - L - R - 14)) / 32;
-  const y = v => T + ((1.0 - v) / 0.12) * (H - T - B);
-  const series = [["base", "var(--live)", "Before fault"], ["f29", "var(--dead)", "After fault"], ["r29", "var(--restored)", "Restored"]];
-  const feeders = [[1, 18], [19, 22], [23, 25], [26, 33]];   // lines break where a new lateral starts
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Voltage at each bus before the fault, after the fault and after restoration">`;
-  for (let v = 0.88; v <= 1.001; v += 0.02) s += `<path class="grid" d="M${L} ${y(v)}H${W - R}"/><text x="${L - 10}" y="${y(v) + 5}" text-anchor="end">${v.toFixed(2)}</text>`;
-  for (const b of [1, 6, 12, 18, 22, 25, 29, 33]) s += `<text x="${x(b)}" y="${H - 22}" text-anchor="middle">${b}</text>`;
-  s += `<text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle">Bus number</text>`;
-  s += `<path class="limit" d="M${L} ${y(0.9)}H${W - R}"/><text class="lab" x="${W - R + 10}" y="${y(0.9) + 5}">Limit 0.90</text>`;
-  for (const [k, c] of series) for (const [a, b] of feeders) {
-    let d = "";
-    for (let i = a; i <= b; i++) { const v = VOLTAGE[k][i - 1]; if (v !== null) d += (d ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); }
-    if (d) s += `<path class="s" d="${d}" style="stroke:${c}"/>`;
+  const W = 1140, H = 436, L = 50, T = 38, B = 44, GAP = 26, LO = 0.89;
+  const panels = [["Main feeder", 1, 18], ["Lateral 19–22", 19, 22], ["Lateral 23–25", 23, 25], ["Lateral 26–33", 26, 33]];
+  const unit = (W - L - GAP * 3) / 33;
+  const y = v => T + ((1.002 - v) / (1.002 - LO)) * (H - T - B);
+  const X = {};
+  let left = L, s = "";
+  for (const p of panels) {
+    const w = (p[2] - p[1] + 1) * unit;
+    s += `<rect class="panel" x="${left}" y="${T}" width="${w}" height="${H - T - B}"/><rect class="below" x="${left}" y="${y(0.9)}" width="${w}" height="${H - B - y(0.9)}"/>`;
+    for (const v of [0.92, 0.94, 0.96, 0.98, 1]) s += `<path class="grid" d="M${left} ${y(v)}h${w}"/>`;
+    s += `<path class="limit" d="M${left} ${y(0.9)}h${w}"/><text class="lab" x="${left}" y="${T - 13}">${p[0]}</text>`;
+    for (let b = p[1]; b <= p[2]; b++) { X[b] = left + (b - p[1] + 0.5) * unit; s += `<text x="${X[b]}" y="${H - 22}" text-anchor="middle">${b}</text>`; }
+    left += w + GAP;
   }
-  const dot = (b, k, c, txt, dx, dy, an) => { const v = VOLTAGE[k][b - 1];
-    return `<circle cx="${x(b)}" cy="${y(v)}" r="5" fill="${c}" stroke="#fff" stroke-width="2"/><text class="lab" x="${x(b) + dx}" y="${y(v) + dy}" text-anchor="${an}">${txt}</text>`; };
-  s += dot(18, "base", "var(--live)", "0.913", 10, -4, "start") + dot(30, "r29", "var(--restored)", "0.905", 10, -9, "start");
-  s += '<path id="cross" stroke="#8b98aa" d=""/></svg><div class="tip"></div>';
-  el.innerHTML = s;
+  for (const v of [0.9, 0.92, 0.94, 0.96, 0.98, 1]) s += `<text x="${L - 9}" y="${y(v) + 5}" text-anchor="end">${v.toFixed(2)}</text>`;
+  s += `<text x="${L + 9 * unit}" y="${H - 2}" text-anchor="middle">Bus number</text><text class="lab" x="${L + 9}" y="${y(0.9) - 8}">Limit 0.90 p.u.</text>`;
+  // A curve is drawn only along closed lines, so it breaks at 11–12 and 29–30 when those are open.
+  const series = [["f29", "f", [29]], ["base", "b", []], ["r29", "r", [11, 29]]];
+  for (const [k, c, cut] of series) {
+    let d = "", dots = "", pen = false;
+    for (let b = 1; b <= 33; b++) {
+      const v = VOLTAGE[k][b - 1];
+      if ([1, 19, 23, 26].includes(b) || cut.includes(b - 1)) pen = false;
+      if (v === null) { pen = false; continue; }
+      d += (pen ? "L" : "M") + X[b].toFixed(1) + " " + y(v).toFixed(1); pen = true;
+      if (c !== "f") dots += `<circle class="d-${c}" cx="${X[b].toFixed(1)}" cy="${y(v).toFixed(1)}" r="4.2"/>`;
+    }
+    s += `<path class="s s-${c}" d="${d}"/>${dots}`;
+  }
+  const say = (b, k, t, dx, dy, an) => `<text class="lab call" x="${X[b] + dx}" y="${y(VOLTAGE[k][b - 1]) + dy}" text-anchor="${an}">${t}</text>`;
+  s += say(30, "r29", "0.905", 0, -13, "middle") + say(18, "base", "0.913", -2, -13, "middle");
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Voltage at each bus before the fault, after the fault and after restoration">${s}<path id="cross" d=""/></svg><div class="tip"></div>`;
   const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), cross = el.querySelector("#cross");
+  const names = [["base", "Before the fault"], ["f29", "After the fault"], ["r29", "Restored"]];
   svg.addEventListener("pointermove", e => {
     const r = svg.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * W;
-    const b = Math.max(1, Math.min(33, Math.round(((px - L - 14) * 32) / (W - L - R - 14)) + 1));
-    cross.setAttribute("d", `M${x(b)} ${T}V${H - B}`);
-    tip.innerHTML = `<strong>Bus ${b}</strong><br>` + series.map(([k, , n]) => `${n}: ${VOLTAGE[k][b - 1] === null ? "no supply" : VOLTAGE[k][b - 1].toFixed(4)}`).join("<br>");
+    let b = 1;
+    for (let i = 2; i <= 33; i++) if (Math.abs(X[i] - px) < Math.abs(X[b] - px)) b = i;
+    cross.setAttribute("d", `M${X[b]} ${T}V${H - B}`);
+    tip.innerHTML = `<strong>Bus ${b}</strong><br>` + names.map(([k, n]) => `${n}: ${VOLTAGE[k][b - 1] === null ? "no supply" : VOLTAGE[k][b - 1].toFixed(4)}`).join("<br>");
     tip.style.display = "block";
-    const left = (x(b) / W) * r.width;
-    tip.style.left = (b > 20 ? left - tip.offsetWidth - 14 : left + 14) + "px";
-    tip.style.top = "8%";
+    const at = (X[b] / W) * r.width;
+    tip.style.left = (b > 20 ? at - tip.offsetWidth - 14 : at + 14) + "px";
+    tip.style.top = "12%";
   });
   svg.addEventListener("pointerleave", () => { tip.style.display = "none"; cross.setAttribute("d", ""); });
 })();
@@ -175,10 +211,9 @@ addEventListener("keydown", e => {
   if (fwd || back) {
     e.preventDefault();
     const i = current();
-    if (slides[i] === sim) {            // the simulation slide steps through its cases first
-      if (fwd && step < STEPS.length - 1) return setStep(step + 1);
-      if (back && step > 0) return setStep(step - 1);
-    }
+    const st = steppers.find(o => o.el === slides[i]);   // step through the cases first
+    if (st && fwd && st.i < st.n - 1) return st.set(st.i + 1);
+    if (st && back && st.i > 0) return st.set(st.i - 1);
     go(i + (fwd ? 1 : -1));
   } else if (e.key === "Home") { e.preventDefault(); go(0); }
   else if (e.key === "End") { e.preventDefault(); go(slides.length - 1); }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Service Restoration in MV Distribution Networks</title>
 <meta name="description" content="Graph theory, MILP and forward-backward sweep load flow applied to service restoration on the IEEE 33-bus network.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -57,7 +57,7 @@
   <h2>Test system: the IEEE 33-bus network</h2>
   <div class="body center" style="gap:2.4rem">
     <div class="wide"><div class="net" data-net="base"></div></div>
-    <div class="key"><span><i></i>Energized bus</span><span><i class="k-open"></i>Tie switch, normally open (8–21, 9–15, 12–22, 18–33, 25–29)</span><span>Square: substation, bus 1</span></div>
+    <div class="key"><span><i></i>Bus</span><span><i class="k-open"></i>Tie switch, normally open (8–21, 9–15, 12–22, 18–33, 25–29)</span><span>Moving dashes show the direction of power from the substation</span></div>
     <div class="stats row4">
       <div class="stat"><b>12.66 kV</b><span>base voltage</span></div>
       <div class="stat"><b>3715 kW</b><span>total active load</span></div>
@@ -104,7 +104,7 @@
   <h2>Step 2. A graph search finds the dead zone for fault 29–30</h2>
   <div class="body center" style="gap:2.2rem">
     <div class="wide"><div class="net" data-net="fault29"></div></div>
-    <div class="key"><span><i></i>Energized</span><span><i class="k-dead"></i>No supply</span><span><i class="k-open"></i>Open switch</span><span>Cross: faulted line</span></div>
+    <div class="key"><span><i></i>Energized</span><span><i class="k-dead"></i>No supply</span><span><i class="k-open"></i>Open switch</span><span><i class="k-fault"></i>Fault</span></div>
     <div class="cols facts">
       <div class="stats" style="grid-template-columns:auto auto auto">
         <div class="stat"><b>30–33</b><span>dead buses</span></div>
@@ -183,11 +183,11 @@
   </div>
   <div class="stage">
     <div class="wide"><div class="net" data-net="base"></div></div>
-    <div class="key"><span><i></i>Energized</span><span><i class="k-dead"></i>No supply</span><span><i class="k-back"></i>Restored</span><span><i class="k-shed"></i>Load shed</span><span><i class="k-tie"></i>Tie closed</span><span><i class="k-open"></i>Open</span></div>
+    <div class="key"><span><i></i>Energized</span><span><i class="k-dead"></i>No supply</span><span><i class="k-back"></i>Restored</span><span><i class="k-shed"></i>Load shed</span><span><i class="k-tie"></i>Tie closed</span><span><i class="k-open"></i>Open switch</span><span><i class="k-fault"></i>Fault</span></div>
     <div class="readout" aria-live="polite">
-      <div class="stat"><b id="v"></b><span>minimum voltage, p.u.</span></div>
-      <div class="stat"><b id="s"></b><span>load served</span></div>
-      <p id="t"></p>
+      <div class="stat"><b class="v"></b><span>minimum voltage, p.u.</span></div>
+      <div class="stat"><b class="s"></b><span>load served</span></div>
+      <p class="t"></p>
     </div>
   </div>
 </section>
@@ -195,20 +195,33 @@
 <section class="slide">
   <h2>After restoration every bus stays above 0.90 p.u.</h2>
   <div class="body">
-    <div class="s-key"><span style="--c:var(--live)">Before the fault</span><span style="--c:var(--dead)">After the fault</span><span style="--c:var(--restored)">Restored</span></div>
+    <div class="s-key"><span style="--c:var(--live)">Before the fault</span><span style="--c:repeating-linear-gradient(90deg,var(--dead) 0 .3rem,transparent 0 .6rem)">After the fault</span><span style="--c:var(--restored)">Restored</span></div>
     <div class="wide"><div class="chart" id="chart"></div></div>
-    <p class="note" style="margin-top:.8rem">Voltage in p.u., from the load flow for fault 29–30. Lines break where a new lateral starts. Buses 30–33 have no supply after the fault. Buses 3–11 rise because tie 12–22 takes buses 12–18 off the main feeder.</p>
+    <p class="note" style="margin-top:.8rem">Voltage in p.u., from the load flow for fault 29–30. Curves follow closed lines only, so the restored curve breaks at the open lines 11–12 and 29–30. Buses 30–33 have no supply after the fault.</p>
+  </div>
+</section>
+
+<section class="slide" id="faults">
+  <h2>Three faults, three restoration plans</h2>
+  <div class="steps" role="group" aria-label="Fault location">
+    <button type="button">Fault 29–30</button><button type="button">Fault 6–7</button><button type="button">Fault 2–3</button>
+  </div>
+  <div class="stage">
+    <div class="wide"><div class="net" data-net="plan29"></div></div>
+    <div class="key"><span><i></i>Energized</span><span><i class="k-back"></i>Restored</span><span><i class="k-shed"></i>Load shed</span><span><i class="k-tie"></i>Tie closed</span><span><i class="k-open"></i>Open switch</span><span><i class="k-fault"></i>Fault</span></div>
+    <div class="readout" aria-live="polite">
+      <div class="stat"><b class="v"></b><span>minimum voltage, p.u.</span></div>
+      <div class="stat"><b class="s"></b><span>of total load served</span></div>
+      <p class="t"></p>
+    </div>
   </div>
 </section>
 
 <section class="slide">
   <h2>The outcome depends on where the fault is, not only on how much load is lost</h2>
   <div class="body">
-    <div class="three">
-      <div><h3>Fault 29–30</h3><div class="net" data-net="plan29"></div></div>
-      <div><h3>Fault 6–7</h3><div class="net" data-net="plan6"></div></div>
-      <div><h3>Fault 2–3</h3><div class="net" data-net="plan2"></div></div>
-    </div>
+    <div class="bars"><b>Fault 29–30</b><div class="seg"><span class="u" style="--w:3095">3095</span><span class="r" style="--w:420">420</span><span class="x" style="--w:200">200</span></div><b>Fault 6–7</b><div class="seg"><span class="u" style="--w:2640">2640</span><span class="r" style="--w:1075">1075</span></div><b>Fault 2–3</b><div class="seg"><span class="u" style="--w:460">460</span><span class="r" style="--w:2125">2125</span><span class="x" style="--w:1130">1130</span></div></div>
+    <div class="s-key" style="margin:1.4rem 0 2.2rem 13rem"><span style="--c:#1f62b3">Never lost (kW)</span><span style="--c:#007a56">Restored (kW)</span><span style="--c:var(--shed)">Shed (kW)</span></div>
     <div class="wide"><table class="tight">
       <thead><tr><th>Fault</th><th class="num">Load lost</th><th style="padding-left:3rem">Ties closed</th><th>Lines opened</th><th class="num">Load shed</th><th class="num">Lost load restored</th><th class="num">Total served</th><th class="num"><math><msub><mi>V</mi><mtext>min</mtext></msub></math> (p.u.)</th><th class="num">Losses</th></tr></thead>
       <tbody>
@@ -217,7 +230,6 @@
         <tr><td>2–3</td><td class="num">3255 kW</td><td style="padding-left:3rem">8–21, 12–22, 18–33</td><td>8–9, 31–32</td><td class="num">1130 kW</td><td class="num">65.3%</td><td class="num">69.6%</td><td class="num">0.901</td><td class="num">188.5 kW</td></tr>
       </tbody>
     </table></div>
-    <div class="key" style="margin-top:1.8rem"><span><i></i>Energized throughout</span><span><i class="k-back"></i>Restored</span><span><i class="k-shed"></i>Load shed</span><span><i class="k-tie"></i>Tie closed</span></div>
   </div>
 </section>
 
@@ -279,6 +291,6 @@
   </div>
 </section>
 
-<script src="script.js"></script>
+<script src="script.js?v=2"></script>
 </body>
 </html>
