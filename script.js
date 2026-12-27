@@ -204,7 +204,7 @@ addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const fwd = ["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key);
   const back = ["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key);
-  if (e.key === " " && e.target.tagName === "BUTTON") return;
+  if (e.key === " " && ["BUTTON", "SUMMARY"].includes(e.target.tagName)) return;
   if (fwd || back) {
     e.preventDefault();
     const i = cur;

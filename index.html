@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Service Restoration in MV Distribution Networks</title>
 <meta name="description" content="Graph theory, MILP and forward-backward sweep load flow applied to service restoration on the IEEE 33-bus network.">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -272,6 +272,18 @@
 </section>
 
 <section class="slide">
+  <h2>Questions and answers</h2>
+  <div class="body qa">
+    <details name="qa" open><summary>Why is bus 30 shed?</summary><p>Bus 30 has the largest reactive load in the network, 600 kvar. With the same switching plan, supplying it would pull the minimum voltage down to 0.822 p.u., far below the 0.90 limit.</p></details>
+    <details name="qa"><summary>Why not simply close tie 18–33?</summary><p>It reconnects every bus, but the feeder becomes too long and the minimum voltage falls to 0.795 p.u. Moving buses 12–18 to tie 12–22 first shortens the path.</p></details>
+    <details name="qa"><summary>Why open line 11–12 when tie 12–22 closes?</summary><p>Closing a tie creates a loop. One line in that loop must open so the network stays radial, with 32 closed lines.</p></details>
+    <details name="qa"><summary>Why use MILP?</summary><p>Switch positions and load pickup are yes-or-no decisions, while flows and voltages are continuous. With a linear model, the solver can prove its plan is the best one for that model.</p></details>
+    <details name="qa"><summary>Why run a load flow after the MILP?</summary><p>The linear model ignores losses, so it overestimates voltage. For fault 2–3 the first plan looked feasible, but the exact load flow gave 0.8945 p.u.</p></details>
+    <details name="qa"><summary>Why does the voltage curve jump at bus 19?</summary><p>The curve follows bus numbers. Bus 19 is fed from bus 2, close to the substation, so its voltage is high again.</p></details>
+  </div>
+</section>
+
+<section class="slide">
   <h2>References</h2>
   <div class="body">
     <ol class="refs">
@@ -291,6 +303,6 @@
   </div>
 </section>
 
-<script src="script.js?v=4"></script>
+<script src="script.js?v=5"></script>
 </body>
 </html>

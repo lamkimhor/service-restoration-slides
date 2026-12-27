@@ -201,6 +201,14 @@ math[display="block"] { margin: 0; }
 .seg span { flex: var(--w) 0 0; min-width: 0; color: #fff; font-size: 1.5rem; font-weight: 600; display: flex; align-items: center; padding-left: 1rem; white-space: nowrap; }
 .seg .u { background: #1f62b3; } .seg .r { background: #007a56; } .seg .x { background: var(--shed); color: var(--ink); }
 
+/* ---------- questions and answers ---------- */
+.qa details { border-bottom: .1rem solid var(--rule); }
+.qa summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; padding: 1.15rem 0; font-size: 2.1rem; font-weight: 600; }
+.qa summary::-webkit-details-marker { display: none; }
+.qa summary::after { content: "+"; color: var(--live); font-size: 2.6rem; line-height: 1; }
+.qa details[open] summary::after { content: "−"; }
+.qa p { padding: 0 6rem 1.6rem 0; font-size: 1.95rem; }
+
 /* ---------- references ---------- */
 .refs { columns: 2; column-gap: 4rem; font-size: 1.22rem; line-height: 1.38; list-style: none; }
 .refs li { break-inside: avoid; margin-bottom: .75rem; padding-left: 2.6rem; text-indent: -2.6rem; }
