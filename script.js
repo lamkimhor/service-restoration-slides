@@ -195,7 +195,11 @@ const current = () => {
   slides.forEach((s, i) => { const r = s.getBoundingClientRect(), g = Math.abs((r.top + r.bottom) / 2 - mid); if (g < d) { d = g; best = i; } });
   return best;
 };
-const go = i => slides[Math.max(0, Math.min(slides.length - 1, i))].scrollIntoView({ block: "center", behavior: "instant" });
+let cur = 0, vw = innerWidth, vh = innerHeight;
+const go = i => {
+  cur = Math.max(0, Math.min(slides.length - 1, i));
+  slides[cur].scrollIntoView({ block: "center", behavior: "instant" });
+};
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const fwd = ["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key);
@@ -203,7 +207,7 @@ addEventListener("keydown", e => {
   if (e.key === " " && e.target.tagName === "BUTTON") return;
   if (fwd || back) {
     e.preventDefault();
-    const i = current();
+    const i = cur;
     const st = steppers.find(o => o.el === slides[i]);   // step through the cases first
     if (st && fwd && st.i < st.n - 1) return st.set(st.i + 1);
     if (st && back && st.i > 0) return st.set(st.i - 1);
@@ -212,6 +216,7 @@ addEventListener("keydown", e => {
   else if (e.key === "End") { e.preventDefault(); go(slides.length - 1); }
   else if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 });
-let last = 0;
-addEventListener("scroll", () => { last = current(); }, { passive: true });
-addEventListener("resize", () => { if (innerWidth > 700) go(last); });
+// Remember the slide in view, and return to it when the window changes size (full screen, for example).
+addEventListener("scroll", () => { if (innerWidth === vw && innerHeight === vh) cur = current(); }, { passive: true });
+addEventListener("resize", () => { vw = innerWidth; vh = innerHeight; if (innerWidth > 700) go(cur); });
+cur = current();
