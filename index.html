@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Service Restoration in MV Distribution Networks</title>
+<meta name="description" content="Graph theory, MILP and forward-backward sweep load flow applied to service restoration on the IEEE 33-bus network.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section class="slide title">
+  <h1>Service restoration in<br>medium‑voltage distribution networks</h1>
+  <p class="lead">Graph theory, mixed-integer linear programming and forward–backward sweep on the IEEE 33‑bus system</p>
+  <p class="who">Kimhor, Institute of Technology of Cambodia</p>
+  <div class="net" data-net="plan29"></div>
+</section>
+
+<section class="slide roomy">
+  <h2>One faulted line cuts supply to every bus behind it</h2>
+  <div class="body cols">
+    <div class="center">
+      <p>MV distribution networks are built with loops but operated radially. Each bus has one path to the substation, so a fault also disconnects healthy buses downstream.</p>
+      <p style="margin-top:1.4rem">Service restoration finds a new path for those buses while the faulted line is being repaired.</p>
+    </div>
+    <div class="center">
+      <h3>What a good plan does</h3>
+      <ul class="plain">
+        <li>Restores as much load as possible</li>
+        <li>Sheds as little load as possible</li>
+        <li>Uses few switching operations</li>
+        <li>Keeps every bus voltage between 0.90 and 1.10 p.u.</li>
+        <li>Keeps the network radial</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>What the literature gives this project</h2>
+  <div class="body wide">
+    <table class="lit">
+      <thead><tr><th style="width:27%">Source</th><th>What it covers</th><th style="width:32%">Used here for</th></tr></thead>
+      <tbody>
+        <tr><td>Ćurčić et al. (1995) [1]</td><td>Review of the restoration problem and its solution methods</td><td>Defining the problem and its objectives</td></tr>
+        <tr><td>Heang et al. (2022)</td><td>Restoration with OLTC and PV, IEEE 69-bus</td><td>A later extension with PV</td></tr>
+        <tr><td>Tran et al. (2024)</td><td>Optimization-based restoration in a self-healing network</td><td>Choosing optimization over heuristics</td></tr>
+        <tr><td>Poudel and Dubey (2021) [7]</td><td>Restoration written as a MILP</td><td>Load pickup, switching and big-M terms</td></tr>
+        <tr><td>Wang et al. (2020) [5]</td><td>Radiality constraints in restoration</td><td>Single-commodity flow for connectivity</td></tr>
+        <tr><td>Baran and Wu (1989) [2], [3]</td><td>33-bus system and DistFlow equations</td><td>Test data and linear power flow</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Test system: the IEEE 33-bus network</h2>
+  <div class="body center" style="gap:2.4rem">
+    <div class="wide"><div class="net" data-net="base"></div></div>
+    <div class="key"><span><i></i>Energized bus</span><span><i class="k-open"></i>Tie switch, normally open (8–21, 9–15, 12–22, 18–33, 25–29)</span><span>Square: substation, bus 1</span></div>
+    <div class="stats row4">
+      <div class="stat"><b>12.66 kV</b><span>base voltage</span></div>
+      <div class="stat"><b>3715 kW</b><span>total active load</span></div>
+      <div class="stat"><b>2300 kvar</b><span>total reactive load</span></div>
+      <div class="stat"><b>32 + 5</b><span>sectionalizing and tie switches</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>The method runs in five steps, with a check at the end</h2>
+  <div class="body center">
+    <ol class="flow">
+      <li><h3>Check radiality</h3>Confirm the network is a tree before and after switching.</li>
+      <li><h3>Isolate the fault</h3>Search from the substation to find the dead buses.</li>
+      <li><h3>Write the model</h3>Objective, power flow, voltage, capacity and radiality.</li>
+      <li><h3>Solve the MILP</h3>Get the switches to operate and the loads to shed.</li>
+      <li><h3>Verify by FBS</h3>Run an exact AC load flow on the restored network.</li>
+    </ol>
+    <div class="loop"></div>
+    <p class="loop-text">If the exact voltage falls below 0.90 p.u., raise the MILP voltage floor and solve again.</p>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Step 1. A radial network is a spanning tree</h2>
+  <p class="lead">Both conditions must hold. Counting closed lines is not enough, because a network can contain a loop and an island at the same time.</p>
+  <div class="body center" style="gap:3rem">
+    <div class="cols">
+      <div class="eq"><math display="block"><munder><mo>∑</mo><mrow><mo stretchy="false" form="prefix">(</mo><mi>i</mi><mo>,</mo><mi>j</mi><mo stretchy="false" form="postfix">)</mo><mo>∈</mo><mi>ℰ</mi></mrow></munder><msub><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><mi>N</mi><mo>−</mo><mn>1</mn><mo>=</mo><mn>32</mn></math></div>
+      <div class="eq center"><span>Every bus is reachable from bus 1</span></div>
+    </div>
+    <div class="wide"><table>
+      <thead><tr><th>Configuration</th><th class="num">Closed lines</th><th class="num">Buses reached</th><th class="num"><math><mi>det</mi><mo stretchy="false" form="prefix">(</mo><mover><mi>A</mi><mo>^</mo></mover><mo stretchy="false" form="postfix">)</mo></math></th><th style="padding-left:4rem">Radial</th></tr></thead>
+      <tbody>
+        <tr><td>Base case, all ties open</td><td class="num">32</td><td class="num">33 of 33</td><td class="num">1</td><td class="pass" style="padding-left:4rem">Yes</td></tr>
+        <tr><td>Open 2–3, close 25–29</td><td class="num">32</td><td class="num">6 of 33</td><td class="num">0</td><td class="fail" style="padding-left:4rem">No: one loop and one island</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Step 2. A graph search finds the dead zone for fault 29–30</h2>
+  <div class="body center" style="gap:2.2rem">
+    <div class="wide"><div class="net" data-net="fault29"></div></div>
+    <div class="key"><span><i></i>Energized</span><span><i class="k-dead"></i>No supply</span><span><i class="k-open"></i>Open switch</span><span>Cross: faulted line</span></div>
+    <div class="cols facts">
+      <div class="stats" style="grid-template-columns:auto auto auto">
+        <div class="stat"><b>30–33</b><span>dead buses</span></div>
+        <div class="stat"><b>620 kW</b><span>16.7% of load</span></div>
+        <div class="stat"><b>18–33</b><span>only direct tie</span></div>
+      </div>
+      <p>After the fault there are 58,905 ways to choose which 4 of 36 switches stay open. The radiality test keeps 3,963 of them (6.7%) before any load flow is run.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Step 3. The objective puts load first, then switching, then voltage</h2>
+  <div class="body center">
+    <div class="eq"><math display="block"><mi>min</mi><mspace width=".4em"/><msub><mi>F</mi><mtext>obj</mtext></msub><mo>=</mo>
+      <munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>𝒩</mi></mrow></munder><msub><mi>w</mi><mi>i</mi></msub><msub><mi>P</mi><mrow><mi>L</mi><mo>,</mo><mi>i</mi></mrow></msub><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>y</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">)</mo>
+      <mo>+</mo><mi>α</mi><munder><mo>∑</mo><mrow><mo stretchy="false" form="prefix">(</mo><mi>i</mi><mo>,</mo><mi>j</mi><mo stretchy="false" form="postfix">)</mo><mo>∈</mo><mi>ℰ</mi></mrow></munder><mrow><mo>|</mo><msub><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>−</mo><msubsup><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow><mn>0</mn></msubsup><mo>|</mo></mrow>
+      <mo>−</mo><mi>ε</mi><munder><mo>∑</mo><mrow><mi>i</mi><mo>∈</mo><mi>𝒩</mi></mrow></munder><msub><mi>U</mi><mi>i</mi></msub></math></div>
+    <div class="terms">
+      <div><h3>Load shed</h3><p><math><msub><mi>y</mi><mi>i</mi></msub><mo>=</mo><mn>1</mn></math> if load <math><mi>i</mi></math> is supplied. All weights <math><msub><mi>w</mi><mi>i</mi></msub><mo>=</mo><mn>1</mn></math>, since no critical load is defined yet.</p></div>
+      <div><h3>Switching operations</h3><p><math><mi>α</mi><mo>=</mo><mn>1</mn></math> kW per operation, compared with the state before the fault <math><msubsup><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow><mn>0</mn></msubsup></math>.</p></div>
+      <div><h3>Voltage tie-breaker</h3><p><math><msub><mi>U</mi><mi>i</mi></msub><mo>=</mo><msubsup><mi>V</mi><mi>i</mi><mrow><mspace width=".22em"/><mn>2</mn></mrow></msubsup></math> and <math><mi>ε</mi><mo>=</mo><mn>0.05</mn></math>. Between equal plans, it prefers the higher voltages.</p></div>
+    </div>
+    <p style="margin-top:2.6rem">The ranking holds because <math><mn>0.66</mn><mo>&lt;</mo><mi>α</mi><mo>=</mo><mn>1</mn><mo>&lt;</mo><mn>45</mn></math> kW: the voltage term is never worth one operation, and one operation is never worth shedding the smallest load.</p>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Step 3. Constraints keep the plan feasible</h2>
+  <div class="body wide">
+    <table class="tight">
+      <thead><tr><th style="width:24%">Constraint</th><th style="width:46%">Form</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Power balance</td><td><math><munder><mo>∑</mo><mi>k</mi></munder><msub><mi>P</mi><mrow><mi>j</mi><mi>k</mi></mrow></msub><mo>−</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>P</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><msub><mi>P</mi><mrow><mi>g</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>−</mo><msub><mi>P</mi><mrow><mi>L</mi><mo>,</mo><mi>j</mi></mrow></msub><msub><mi>y</mi><mi>j</mi></msub></math></td><td>LinDistFlow; same form for <math><mi>Q</mi></math></td></tr>
+        <tr><td>Voltage drop</td><td><math><mrow><mo>|</mo><msub><mi>U</mi><mi>i</mi></msub><mo>−</mo><msub><mi>U</mi><mi>j</mi></msub><mo>−</mo><mn>2</mn><mo stretchy="false" form="prefix">(</mo><msub><mi>R</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><msub><mi>P</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>+</mo><msub><mi>X</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><msub><mi>Q</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo><mo>|</mo></mrow><mo>≤</mo><mi>M</mi><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo stretchy="false" form="postfix">)</mo></math></td><td>Active only when the line is closed</td></tr>
+        <tr><td>Voltage limits</td><td><math><msup><mn>0.90</mn><mn>2</mn></msup><mo>≤</mo><msub><mi>U</mi><mi>i</mi></msub><mo>≤</mo><msup><mn>1.10</mn><mn>2</mn></msup></math></td><td>IEC 60038, ±10% [12]</td></tr>
+        <tr><td>Line capacity</td><td><math><mrow><mo>|</mo><msub><mi>P</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>|</mo></mrow><mo>,</mo><mspace width=".3em"/><mrow><mo>|</mo><msub><mi>Q</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>|</mo></mrow><mo>≤</mo><msup><mi>S</mi><mtext>max</mtext></msup><msub><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub></math></td><td><math><msup><mi>S</mi><mtext>max</mtext></msup><mo>=</mo><mn>6</mn></math> MVA, assumed</td></tr>
+        <tr><td>Radiality</td><td><math><munder><mo>∑</mo><mrow><mo stretchy="false" form="prefix">(</mo><mi>i</mi><mo>,</mo><mi>j</mi><mo stretchy="false" form="postfix">)</mo></mrow></munder><msub><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><mi>N</mi><mo>−</mo><mn>1</mn><mo>,</mo><mspace width=".6em"/><mrow><mo>|</mo><msub><mi>F</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>|</mo></mrow><mo>≤</mo><mo stretchy="false" form="prefix">(</mo><mi>N</mi><mo>−</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo><msub><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub></math></td><td>One fictitious unit sent to each bus</td></tr>
+        <tr><td>Fault and source</td><td><math><msub><mi>x</mi><mrow><mn>29</mn><mo>,</mo><mn>30</mn></mrow></msub><mo>=</mo><mn>0</mn><mo>,</mo><mspace width=".6em"/><msub><mi>U</mi><mn>1</mn></msub><mo>=</mo><mn>1</mn></math></td><td>Faulted line open, substation at 1.0 p.u.</td></tr>
+        <tr><td>Binary decisions</td><td><math><msub><mi>x</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>,</mo><mspace width=".2em"/><msub><mi>y</mi><mi>i</mi></msub><mo>∈</mo><mo>{</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>}</mo></math></td><td>Switch status and load pickup</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>Steps 4 and 5. Solve the linear model, then check it with the exact one</h2>
+  <div class="body cols">
+    <div>
+      <h3>MILP by branch and bound</h3>
+      <p>LinDistFlow makes every constraint linear, so the solver can prove its plan is the global optimum of the model.</p>
+      <div class="stats" style="grid-template-columns:auto auto;margin-top:2.6rem;justify-content:start;column-gap:6rem">
+        <div class="stat"><b>214</b><span>variables</span></div>
+        <div class="stat"><b>70</b><span>of them binary</span></div>
+        <div class="stat"><b>100</b><span>equality constraints</span></div>
+        <div class="stat"><b>296</b><span>inequality constraints</span></div>
+      </div>
+      <p style="margin-top:2.6rem">LinDistFlow ignores losses, so it slightly overestimates voltage. For fault 29–30 the largest error is 0.004 p.u.</p>
+    </div>
+    <div>
+      <h3>Forward–backward sweep</h3>
+      <div class="eqs">
+        <div><span class="note">Load current</span><math display="block"><msubsup><mi>I</mi><mi>i</mi><mrow><mspace width=".22em"/><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mo>=</mo><msup><mrow><mo>(</mo><mfrac><msub><mi>S</mi><mi>i</mi></msub><msubsup><mi>V</mi><mi>i</mi><mrow><mspace width=".22em"/><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup></mfrac><mo>)</mo></mrow><mo>*</mo></msup></math></div>
+        <div><span class="note">Backward sweep, from the end buses to bus 1</span><math display="block"><msubsup><mi>J</mi><mrow><mi>p</mi><mi>j</mi></mrow><mrow><mspace width=".22em"/><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mo>=</mo><msubsup><mi>I</mi><mi>j</mi><mrow><mspace width=".22em"/><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mo>+</mo><munder><mo>∑</mo><mi>m</mi></munder><msubsup><mi>J</mi><mrow><mi>j</mi><mi>m</mi></mrow><mrow><mspace width=".22em"/><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup></math></div>
+        <div><span class="note">Forward sweep, from bus 1 to the end buses</span><math display="block"><msubsup><mi>V</mi><mi>j</mi><mrow><mspace width=".22em"/><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo>+</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mo>=</mo><msubsup><mi>V</mi><mi>p</mi><mrow><mspace width=".22em"/><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo>+</mo><mn>1</mn><mo stretchy="false" form="postfix">)</mo></mrow></msubsup><mo>−</mo><msub><mi>Z</mi><mrow><mi>p</mi><mi>j</mi></mrow></msub><msubsup><mi>J</mi><mrow><mi>p</mi><mi>j</mi></mrow><mrow><mspace width=".22em"/><mo stretchy="false" form="prefix">(</mo><mi>k</mi><mo stretchy="false" form="postfix">)</mo></mrow></msubsup></math></div>
+      </div>
+      <p style="margin-top:1.8rem">On the base case this gives <math><msub><mi>V</mi><mtext>min</mtext></msub><mo>=</mo><mn>0.913</mn></math> p.u. at bus 18 and 202.7 kW of losses, which matches MATPOWER.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="sim">
+  <h2>Restoring fault 29–30, step by step</h2>
+  <div class="steps" role="group" aria-label="Restoration steps">
+    <button type="button">Before the fault</button><button type="button">Fault isolated</button><button type="button">Close tie 18–33 only</button><button type="button">MILP plan</button>
+  </div>
+  <div class="stage">
+    <div class="wide"><div class="net" data-net="base"></div></div>
+    <div class="key"><span><i></i>Energized</span><span><i class="k-dead"></i>No supply</span><span><i class="k-back"></i>Restored</span><span><i class="k-shed"></i>Load shed</span><span><i class="k-tie"></i>Tie closed</span><span><i class="k-open"></i>Open</span></div>
+    <div class="readout" aria-live="polite">
+      <div class="stat"><b id="v"></b><span>minimum voltage, p.u.</span></div>
+      <div class="stat"><b id="s"></b><span>load served</span></div>
+      <p id="t"></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>After restoration every bus stays above 0.90 p.u.</h2>
+  <div class="body">
+    <div class="s-key"><span style="--c:var(--live)">Before the fault</span><span style="--c:var(--dead)">After the fault</span><span style="--c:var(--restored)">Restored</span></div>
+    <div class="wide"><div class="chart" id="chart"></div></div>
+    <p class="note" style="margin-top:.8rem">Voltage in p.u., from the load flow for fault 29–30. Lines break where a new lateral starts. Buses 30–33 have no supply after the fault. Buses 3–11 rise because tie 12–22 takes buses 12–18 off the main feeder.</p>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>The outcome depends on where the fault is, not only on how much load is lost</h2>
+  <div class="body">
+    <div class="three">
+      <div><h3>Fault 29–30</h3><div class="net" data-net="plan29"></div></div>
+      <div><h3>Fault 6–7</h3><div class="net" data-net="plan6"></div></div>
+      <div><h3>Fault 2–3</h3><div class="net" data-net="plan2"></div></div>
+    </div>
+    <div class="wide"><table class="tight">
+      <thead><tr><th>Fault</th><th class="num">Load lost</th><th style="padding-left:3rem">Ties closed</th><th>Lines opened</th><th class="num">Load shed</th><th class="num">Lost load restored</th><th class="num">Total served</th><th class="num"><math><msub><mi>V</mi><mtext>min</mtext></msub></math> (p.u.)</th><th class="num">Losses</th></tr></thead>
+      <tbody>
+        <tr><td>29–30</td><td class="num">620 kW</td><td style="padding-left:3rem">18–33, 12–22</td><td>11–12</td><td class="num">200 kW</td><td class="num">67.7%</td><td class="num">94.6%</td><td class="num">0.905</td><td class="num">125.8 kW</td></tr>
+        <tr><td>6–7</td><td class="num">1075 kW</td><td style="padding-left:3rem">12–22</td><td>None</td><td class="num">0 kW</td><td class="num">100%</td><td class="num">100%</td><td class="num">0.926</td><td class="num">168.2 kW</td></tr>
+        <tr><td>2–3</td><td class="num">3255 kW</td><td style="padding-left:3rem">8–21, 12–22, 18–33</td><td>8–9, 31–32</td><td class="num">1130 kW</td><td class="num">65.3%</td><td class="num">69.6%</td><td class="num">0.901</td><td class="num">188.5 kW</td></tr>
+      </tbody>
+    </table></div>
+    <div class="key" style="margin-top:1.8rem"><span><i></i>Energized throughout</span><span><i class="k-back"></i>Restored</span><span><i class="k-shed"></i>Load shed</span><span><i class="k-tie"></i>Tie closed</span></div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <h2>The load flow check caught a plan that looked feasible</h2>
+  <div class="body cols">
+    <div class="center">
+      <p>For fault 2–3, the first MILP plan met the 0.90 p.u. limit in the linear model. The exact load flow gave 0.8945 p.u., below the limit.</p>
+      <p style="margin-top:1.5rem">Raising the MILP voltage floor by 0.0025 p.u. and solving again corrected it on the third attempt.</p>
+    </div>
+    <div class="center">
+      <table>
+        <thead><tr><th>MILP voltage floor</th><th class="num">Exact <math><msub><mi>V</mi><mtext>min</mtext></msub></math></th><th style="padding-left:4rem">Result</th></tr></thead>
+        <tbody>
+          <tr><td>0.9000 p.u.</td><td class="num">0.8945 p.u.</td><td class="fail" style="padding-left:4rem">Too low</td></tr>
+          <tr><td>0.9025 p.u.</td><td class="num">0.8979 p.u.</td><td class="fail" style="padding-left:4rem">Too low</td></tr>
+          <tr><td>0.9050 p.u.</td><td class="num">0.9009 p.u.</td><td class="pass" style="padding-left:4rem">Accepted</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="slide roomy">
+  <h2>Conclusion</h2>
+  <div class="body cols">
+    <div class="center">
+      <ul class="plain">
+        <li>The method restored 65% to 100% of the lost load in three faults, with every bus above 0.90 p.u.</li>
+        <li>Closing the nearest tie is not enough. For fault 29–30 it would pull the voltage down to 0.795 p.u.</li>
+        <li>Graph theory removes 93.3% of switching plans before any load flow.</li>
+        <li>An exact load flow is needed after the MILP, because the linear model ignores losses.</li>
+      </ul>
+    </div>
+    <div class="center" style="gap:2.6rem">
+      <div><h3>Limits of this study</h3><p>All loads have equal priority, the 6 MVA line limit is assumed, and there is no distributed generation.</p></div>
+      <div><h3>Next step</h3><p>A Python interface where the user picks a faulted line and sees the dead zone, the switching plan and the voltage profile.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <h2>References</h2>
+  <div class="body">
+    <ol class="refs">
+      <li>[1] S. Ćurčić, C. S. Özveren, L. Crowe, and P. K. L. Lo, “Electric power distribution network restoration: a survey of papers and a review of the restoration problem,” <i>Electr. Power Syst. Res.</i>, vol. 35, no. 2, pp. 73–86, Nov. 1995, <a href="https://doi.org/10.1016/0378-7796(95)00991-4">doi: 10.1016/0378-7796(95)00991-4</a>.</li>
+      <li>[2] M. E. Baran and F. F. Wu, “Network reconfiguration in distribution systems for loss reduction and load balancing,” <i>IEEE Trans. Power Del.</i>, vol. 4, no. 2, pp. 1401–1407, Apr. 1989, <a href="https://doi.org/10.1109/61.25627">doi: 10.1109/61.25627</a>.</li>
+      <li>[3] M. E. Baran and F. F. Wu, “Optimal sizing of capacitors placed on a radial distribution system,” <i>IEEE Trans. Power Del.</i>, vol. 4, no. 1, pp. 735–743, Jan. 1989, <a href="https://doi.org/10.1109/61.19266">doi: 10.1109/61.19266</a>.</li>
+      <li>[4] M. Lavorato, J. F. Franco, M. J. Rider, and R. Romero, “Imposing radiality constraints in distribution system optimization problems,” <i>IEEE Trans. Power Syst.</i>, vol. 27, no. 1, pp. 172–180, Feb. 2012, <a href="https://doi.org/10.1109/TPWRS.2011.2161349">doi: 10.1109/TPWRS.2011.2161349</a>.</li>
+      <li>[5] Y. Wang, Y. Xu, J. Li, J. He, and X. Wang, “On the radiality constraints for distribution system restoration and reconfiguration problems,” <i>IEEE Trans. Power Syst.</i>, vol. 35, no. 4, pp. 3294–3296, Jul. 2020, <a href="https://doi.org/10.1109/TPWRS.2020.2991356">doi: 10.1109/TPWRS.2020.2991356</a>.</li>
+      <li>[6] R. A. Jabr, R. Singh, and B. C. Pal, “Minimum loss network reconfiguration using mixed-integer convex programming,” <i>IEEE Trans. Power Syst.</i>, vol. 27, no. 2, pp. 1106–1115, May 2012, <a href="https://doi.org/10.1109/TPWRS.2011.2180406">doi: 10.1109/TPWRS.2011.2180406</a>.</li>
+      <li>[7] S. Poudel and A. Dubey, “A two-stage service restoration method for electric power distribution systems,” <i>IET Smart Grid</i>, vol. 4, no. 5, pp. 500–521, 2021, <a href="https://doi.org/10.1049/stg2.12021">doi: 10.1049/stg2.12021</a>.</li>
+      <li>[8] A. H. Land and A. G. Doig, “An automatic method of solving discrete programming problems,” <i>Econometrica</i>, vol. 28, no. 3, pp. 497–520, Jul. 1960, <a href="https://doi.org/10.2307/1910129">doi: 10.2307/1910129</a>.</li>
+      <li>[9] The MathWorks, Inc., “Mixed-integer linear programming algorithms,” <i>Optimization Toolbox Documentation</i>, accessed Dec. 3, 2026.</li>
+      <li>[10] D. Shirmohammadi, H. W. Hong, A. Semlyen, and G. X. Luo, “A compensation-based power flow method for weakly meshed distribution and transmission networks,” <i>IEEE Trans. Power Syst.</i>, vol. 3, no. 2, pp. 753–762, May 1988, <a href="https://doi.org/10.1109/59.192932">doi: 10.1109/59.192932</a>.</li>
+      <li>[11] R. D. Zimmerman, C. E. Murillo-Sánchez, and R. J. Thomas, “MATPOWER: Steady-state operations, planning, and analysis tools for power systems research and education,” <i>IEEE Trans. Power Syst.</i>, vol. 26, no. 1, pp. 12–19, Feb. 2011, <a href="https://doi.org/10.1109/TPWRS.2010.2051168">doi: 10.1109/TPWRS.2010.2051168</a>.</li>
+      <li>[12] <i>IEC Standard Voltages</i>, IEC 60038:2009, Ed. 7.0, International Electrotechnical Commission, Geneva, 2009.</li>
+    </ol>
+  </div>
+</section>
+
+<script src="script.js"></script>
+</body>
+</html>
