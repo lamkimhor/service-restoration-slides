@@ -180,6 +180,7 @@ math[display="block"] { margin: 0; }
 .chart .panel { fill: #f5f8fb; }
 .chart .below { fill: #f8dfd4; }
 .chart .grid { stroke: #dfe6ee; }
+.chart .split { stroke: #b9c5d3; stroke-dasharray: 3 5; }
 .chart .limit { stroke: var(--dead); stroke-width: 2; }
 .chart #cross { stroke: #8b98aa; }
 .chart .s { fill: none; stroke-linejoin: round; stroke-linecap: round; }

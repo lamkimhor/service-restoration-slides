@@ -142,40 +142,33 @@ function stepper(elId, list) {
 }
 const steppers = [stepper("sim", STEPS), stepper("faults", FAULTS)];
 
-/* ---------- voltage profile: one panel per feeder ---------- */
+/* ---------- voltage profile: one continuous line, bus 1 to bus 33 ---------- */
 (function chart() {
   const el = document.getElementById("chart");
-  const W = 1140, H = 436, L = 50, T = 38, B = 44, GAP = 26, LO = 0.89;
-  const panels = [["Main feeder", 1, 18], ["Lateral 19–22", 19, 22], ["Lateral 23–25", 23, 25], ["Lateral 26–33", 26, 33]];
-  const unit = (W - L - GAP * 3) / 33;
+  const W = 1140, H = 436, L = 50, T = 38, B = 44, LO = 0.89;
+  const unit = (W - L) / 33;
   const y = v => T + ((1.002 - v) / (1.002 - LO)) * (H - T - B);
   const X = {};
-  let left = L, s = "";
-  for (const p of panels) {
-    const w = (p[2] - p[1] + 1) * unit;
-    s += `<rect class="panel" x="${left}" y="${T}" width="${w}" height="${H - T - B}"/><rect class="below" x="${left}" y="${y(0.9)}" width="${w}" height="${H - B - y(0.9)}"/>`;
-    for (const v of [0.92, 0.94, 0.96, 0.98, 1]) s += `<path class="grid" d="M${left} ${y(v)}h${w}"/>`;
-    s += `<path class="limit" d="M${left} ${y(0.9)}h${w}"/><text class="lab" x="${left}" y="${T - 13}">${p[0]}</text>`;
-    for (let b = p[1]; b <= p[2]; b++) { X[b] = left + (b - p[1] + 0.5) * unit; s += `<text x="${X[b]}" y="${H - 22}" text-anchor="middle">${b}</text>`; }
-    left += w + GAP;
+  for (let b = 1; b <= 33; b++) X[b] = L + (b - 0.5) * unit;
+  let s = `<rect class="panel" x="${L}" y="${T}" width="${W - L}" height="${H - T - B}"/><rect class="below" x="${L}" y="${y(0.9)}" width="${W - L}" height="${H - B - y(0.9)}"/>`;
+  for (const v of [0.9, 0.92, 0.94, 0.96, 0.98, 1]) {
+    if (v > 0.9) s += `<path class="grid" d="M${L} ${y(v)}H${W}"/>`;
+    s += `<text x="${L - 9}" y="${y(v) + 5}" text-anchor="end">${v.toFixed(2)}</text>`;
   }
-  for (const v of [0.9, 0.92, 0.94, 0.96, 0.98, 1]) s += `<text x="${L - 9}" y="${y(v) + 5}" text-anchor="end">${v.toFixed(2)}</text>`;
-  s += `<text x="${L + 9 * unit}" y="${H - 2}" text-anchor="middle">Bus number</text><text class="lab" x="${L + 9}" y="${y(0.9) - 8}">Limit 0.90 p.u.</text>`;
-  // A curve is drawn only along closed lines, so it breaks at 11–12 and 29–30 when those are open.
-  const series = [["f29", "f", [29]], ["base", "b", []], ["r29", "r", [11, 29]]];
-  for (const [k, c, cut] of series) {
-    let d = "", dots = "", pen = false;
-    for (let b = 1; b <= 33; b++) {
-      const v = VOLTAGE[k][b - 1];
-      if ([1, 19, 23, 26].includes(b) || cut.includes(b - 1)) pen = false;
-      if (v === null) { pen = false; continue; }
-      d += (pen ? "L" : "M") + X[b].toFixed(1) + " " + y(v).toFixed(1); pen = true;
-      if (c !== "f") dots += `<circle class="d-${c}" cx="${X[b].toFixed(1)}" cy="${y(v).toFixed(1)}" r="4.2"/>`;
-    }
-    s += `<path class="s s-${c}" d="${d}"/>${dots}`;
+  for (let b = 1; b <= 33; b++) s += `<text x="${X[b]}" y="${H - 22}" text-anchor="middle">${b}</text>`;
+  for (const [name, first] of [["Main feeder", 1], ["Buses 19–22", 19], ["Buses 23–25", 23], ["Buses 26–33", 26]]) {
+    const x = L + (first - 1) * unit;
+    if (first > 1) s += `<path class="split" d="M${x} ${T - 24}V${H - B}"/>`;
+    s += `<text class="lab" x="${x + (first > 1 ? 6 : 0)}" y="${T - 12}">${name}</text>`;
   }
-  const say = (b, k, t, dx, dy, an) => `<text class="lab call" x="${X[b] + dx}" y="${y(VOLTAGE[k][b - 1]) + dy}" text-anchor="${an}">${t}</text>`;
-  s += say(30, "r29", "0.905", 0, -13, "middle") + say(18, "base", "0.913", -2, -13, "middle");
+  s += `<path class="limit" d="M${L} ${y(0.9)}H${W}"/><text class="lab" x="${L + 9}" y="${y(0.9) - 8}">Limit 0.90 p.u.</text>`;
+  s += `<text x="${(L + W) / 2}" y="${H - 2}" text-anchor="middle">Bus number</text>`;
+  for (const [k, c] of [["f29", "f"], ["base", "b"], ["r29", "r"]]) {
+    const pts = VOLTAGE[k].map((v, i) => (v === null ? null : [X[i + 1].toFixed(1), y(v).toFixed(1)])).filter(Boolean);
+    s += `<path class="s s-${c}" d="M${pts.map(p => p.join(" ")).join("L")}"/>`;
+    if (c !== "f") s += pts.map(p => `<circle class="d-${c}" cx="${p[0]}" cy="${p[1]}" r="4.2"/>`).join("");
+  }
+  s += `<text class="lab call" x="${X[30] + 8}" y="${y(VOLTAGE.r29[29]) - 11}">0.905</text>`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Voltage at each bus before the fault, after the fault and after restoration">${s}<path id="cross" d=""/></svg><div class="tip"></div>`;
   const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), cross = el.querySelector("#cross");
   const names = [["base", "Before the fault"], ["f29", "After the fault"], ["r29", "Restored"]];

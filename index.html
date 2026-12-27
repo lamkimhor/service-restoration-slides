@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Service Restoration in MV Distribution Networks</title>
 <meta name="description" content="Graph theory, MILP and forward-backward sweep load flow applied to service restoration on the IEEE 33-bus network.">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -197,7 +197,7 @@
   <div class="body">
     <div class="s-key"><span style="--c:var(--live)">Before the fault</span><span style="--c:repeating-linear-gradient(90deg,var(--dead) 0 .3rem,transparent 0 .6rem)">After the fault</span><span style="--c:var(--restored)">Restored</span></div>
     <div class="wide"><div class="chart" id="chart"></div></div>
-    <p class="note" style="margin-top:.8rem">Voltage in p.u., from the load flow for fault 29–30. Curves follow closed lines only, so the restored curve breaks at the open lines 11–12 and 29–30. Buses 30–33 have no supply after the fault.</p>
+    <p class="note" style="margin-top:.8rem">Voltage in p.u., from the load flow for fault 29–30. The line joins buses in number order, not along the electrical path. The dotted curve ends at bus 29 because buses 30–33 have no supply after the fault.</p>
   </div>
 </section>
 
@@ -291,6 +291,6 @@
   </div>
 </section>
 
-<script src="script.js?v=2"></script>
+<script src="script.js?v=3"></script>
 </body>
 </html>
